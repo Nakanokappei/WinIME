@@ -237,9 +237,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateMenu()
     }
 
+    /// Menu-bar icons drawn like the Mac JIS 英数 (Eisu) / かな (Kana) keycaps,
+    /// so the current mode reads as "the key you would press to get here".
+    private let eisuKeyIcon = AppDelegate.keycapIcon(label: "英数")
+    private let kanaKeyIcon = AppDelegate.keycapIcon(label: "かな")
+
+    /// Draws a keycap: a rounded-rectangle outline with the key's label centred inside.
+    /// It is a template image so macOS tints it for light / dark menu bars.
+    private static func keycapIcon(label: String) -> NSImage {
+        let font = NSFont.systemFont(ofSize: 10, weight: .semibold)
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+        let textSize = (label as NSString).size(withAttributes: attrs)
+        let heightPt: CGFloat = 16
+        let size = NSSize(width: ceil(textSize.width) + 8, height: heightPt)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let cap = NSBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), xRadius: 3, yRadius: 3)
+            cap.lineWidth = 1.5
+            NSColor.black.setStroke()
+            cap.stroke()
+            let origin = NSPoint(x: (rect.width - textSize.width) / 2,
+                                 y: (rect.height - textSize.height) / 2)
+            (label as NSString).draw(at: origin, withAttributes: attrs)
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     private func updateMenu() {
         let on = InputSwitcher.isJapaneseOn()
-        statusItem.button?.title = enabled ? (on ? "あ" : "A") : "—"
+        // While paused, show a plain dash instead of a keycap so the stopped state stands out.
+        statusItem.button?.image = enabled ? (on ? kanaKeyIcon : eisuKeyIcon) : nil
+        statusItem.button?.title = enabled ? "" : "—"
         statusItem.button?.toolTip = "WinIME"
         stateItem.title = enabled ? "現在：\(on ? "日本語入力 オン" : "日本語入力 オフ")" : "現在：一時停止中"
 

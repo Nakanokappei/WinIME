@@ -12,7 +12,7 @@ It is for people who move between Mac and Windows and are bothered by the differ
 
 - Nothing happens when these keys are pressed together with Cmd, Ctrl or Option (Cmd+` window cycling and similar shortcuts keep working).
 - Switching works by sending the standard macOS Eisu and Kana keys, so it works with both Kotoeri (the built-in macOS Japanese input) and Google Japanese Input.
-- The menu bar shows the current state (あ / A).
+- The menu bar shows the current state as a keycap icon: かな (Japanese on) or 英数 (off).
 
 ## Requirements
 

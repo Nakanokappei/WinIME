@@ -26,7 +26,7 @@ open ~/Applications/WinIME.app
 
 - Target is fixed to `arm64-apple-macos13` in `build.sh`; `LSMinimumSystemVersion` in `Info.plist` must stay in step with it.
 - Ad-hoc signing changes the code signature on every rebuild, so macOS may silently stop honouring the Accessibility / Input Monitoring grants. If a rebuilt app shows 未許可 (not permitted) in its menu, toggle WinIME off and on in System Settings → Privacy & Security.
-- Verification is manual: run the app, press the keys, and watch the menu-bar title (あ / A). The menu's キー確認モード (key inspect mode) shows the last virtual key code or HID usage seen.
+- Verification is manual: run the app, press the keys, and watch the menu-bar icon (a かな keycap when Japanese input is on, an 英数 keycap when off, — while paused). The menu's キー確認モード (key inspect mode) shows the last virtual key code or HID usage seen.
 
 ## Architecture
 
