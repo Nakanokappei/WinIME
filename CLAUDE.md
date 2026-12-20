@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+WinIME is a macOS menu-bar app (no Dock icon, `LSUIElement`) that reproduces Windows-style IME switching on a Mac with a Windows JIS keyboard:
+
+| Key | Action |
+|---|---|
+| 半角/全角 (Hankaku/Zenkaku) | Toggle Japanese input on/off |
+| 無変換 (Muhenkan) | Japanese input off (英数 / Eisu) |
+| 変換 (Henkan) | Japanese input on (かな / Kana) |
+
+Keys pressed together with Cmd / Ctrl / Option pass through untouched (so Cmd+` window cycling still works).
+
+## Build and run
+
+There is no Xcode project, Swift package, test suite or linter. The whole app is `main.swift`, compiled directly with `swiftc`.
+
+```bash
+dot_clean .        # the repo lives on a shared SSD that collects AppleDouble ._ files; they break code signing
+./build.sh         # builds build/WinIME.app, ad-hoc signs it, kills the running copy, installs to ~/Applications
+open ~/Applications/WinIME.app
+```
+
+- Target is fixed to `arm64-apple-macos13` in `build.sh`; `LSMinimumSystemVersion` in `Info.plist` must stay in step with it.
+- Ad-hoc signing changes the code signature on every rebuild, so macOS may silently stop honouring the Accessibility / Input Monitoring grants. If a rebuilt app shows 未許可 (not permitted) in its menu, toggle WinIME off and on in System Settings → Privacy & Security.
+- Verification is manual: run the app, press the keys, and watch the menu-bar title (あ / A). The menu's キー確認モード (key inspect mode) shows the last virtual key code or HID usage seen.
+
+## Architecture
+
+Two independent input paths, both feeding `InputSwitcher.perform(_:)`:
+
+1. **CGEventTap (virtual key codes)** — catches 半角/全角. On Windows JIS keyboards macOS reports it as key code 50 (the US ` key) or 10; the set is read from `UserDefaults` key `toggleKeyCodes` (domain `local.kappei.WinIME`) and defaults to `[50, 10]`. The tap swallows the event (returns `nil`) so no ` character is typed. Needs **Accessibility** permission.
+2. **IOHIDManager (HID usages)** — catches 無変換 (0x8B) and 変換 (0x8A). macOS does not turn these keys on a Windows keyboard into ordinary key events, so they never reach the event tap and must be read at the HID level. This path only observes; it cannot swallow. Needs **Input Monitoring** permission.
+
+Switching never calls input-source APIs directly. `InputSwitcher` synthesises the Mac JIS 英数 (102) / かな (104) keys, which is why it works with both Kotoeri and Google Japanese Input. Synthetic events are tagged with `eventSourceUserData = kSyntheticMarker` ("WIME") so the event tap lets its own output through instead of re-processing it.
+
+"Japanese on" is defined as "the current keyboard input source is not ASCII-capable" (`kTISPropertyInputSourceIsASCIICapable`). The menu-bar title is refreshed from the distributed notification `kTISNotifySelectedKeyboardInputSourceChanged`.
+
+Permissions may be granted after launch, so `startHooks()` retries every 2 seconds until both the tap and the HID manager exist. The tap is re-enabled when macOS disables it (`tapDisabledByTimeout` / `tapDisabledByUserInput`).
+
+Launch at login uses `SMAppService.mainApp`.
+
+## Repository conventions
+
+- This is a **public** GitHub repository: code comments, docs and commit messages committed here should be in English (`Area: what changed`; Japanese UI labels may be added in parentheses). The menu labels in `main.swift` stay Japanese because they are UI text for Japanese users.
+- Bundle identifier `local.kappei.WinIME` appears in `Info.plist`, `build.sh` (codesign `--identifier`) and the README's `defaults write` example; change all three together.
+- Menu item labels are Japanese UI strings; when renaming an action, keep handler names aligned with the UI wording.

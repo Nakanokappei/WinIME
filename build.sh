@@ -1,5 +1,5 @@
 #!/bin/bash
-# WinIME をビルドして ~/Applications/WinIME.app に配置する
+# Build WinIME and install it to ~/Applications/WinIME.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,7 +12,7 @@ swiftc -O -swift-version 5 -target arm64-apple-macos13 \
   -framework Cocoa -framework Carbon -framework IOKit -framework ServiceManagement \
   main.swift -o "$APP/Contents/MacOS/WinIME"
 
-# アドホック署名（権限の付与に必要）
+# Ad-hoc signing (required for permission grants)
 codesign --force --sign - --identifier local.kappei.WinIME "$APP"
 
 mkdir -p "$HOME/Applications"

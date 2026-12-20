@@ -1,25 +1,25 @@
 # WinIME
 
-Windows風のIME切り替えをMacで再現する、メニューバー常駐の小さなアプリです。
-MacとWindowsを行き来していて、日本語入力の切り替えキーの違いが気になる人向けです。
+A small menu-bar app that brings Windows-style IME switching to the Mac.
+It is for people who move between Mac and Windows and are bothered by the different keys for switching Japanese input.
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| 半角/全角（Windows用JISキーボード） | 日本語入力のオン/オフを切り替え |
-| 無変換 | 日本語入力オフ（英数） |
-| 変換 | 日本語入力オン（かな） |
-| 英数／かな（Mac内蔵JIS） | 従来どおり（macOS標準） |
+| Hankaku/Zenkaku (半角/全角, Windows JIS keyboard) | Toggle Japanese input on/off |
+| Muhenkan (無変換) | Japanese input off (Eisu / 英数) |
+| Henkan (変換) | Japanese input on (Kana / かな) |
+| Eisu / Kana (Mac built-in JIS) | Unchanged (macOS default) |
 
-- Cmd・Ctrl・Optionと一緒に押したときは何もしません（Cmd+` のウインドウ切り替えなどはそのまま使えます）。
-- 切り替えは macOS 標準の「英数」「かな」キーを合成して送るため、ことえり（macOS標準の日本語入力）でも Google日本語入力 でも動きます。
-- メニューバーに現在の状態（あ／A）を表示します。
+- Nothing happens when these keys are pressed together with Cmd, Ctrl or Option (Cmd+` window cycling and similar shortcuts keep working).
+- Switching works by sending the standard macOS Eisu and Kana keys, so it works with both Kotoeri (the built-in macOS Japanese input) and Google Japanese Input.
+- The menu bar shows the current state (あ / A).
 
-## 動作環境
+## Requirements
 
-- macOS 13 以降（Apple Silicon）
-- Xcode または Command Line Tools（Swift コンパイラ）
+- macOS 13 or later (Apple Silicon)
+- Xcode or the Command Line Tools (Swift compiler)
 
-## ビルドとインストール
+## Build and install
 
 ```sh
 git clone https://github.com/Nakanokappei/WinIME.git
@@ -28,36 +28,36 @@ cd WinIME
 open ~/Applications/WinIME.app
 ```
 
-`build.sh` は `~/Applications/WinIME.app` にアプリを配置します（アドホック署名）。
+`build.sh` installs the app at `~/Applications/WinIME.app` (ad-hoc signed).
 
-## 初回の権限設定
+## Permissions on first launch
 
-「システム設定 → プライバシーとセキュリティ」で、WinIME に次の2つを許可してください。
-メニューからそれぞれの設定画面を開けます。
+In System Settings → Privacy & Security, allow WinIME the following two permissions.
+The menu has items that open each settings pane.
 
-- **アクセシビリティ**：半角/全角キーを横取りするため
-- **入力監視**：無変換・変換キーを読むため（macOS はWindows用キーボードのこれらのキーを通常のキーとして扱わないため、HIDレベルで読み取ります）
+- **Accessibility**: to intercept the Hankaku/Zenkaku key
+- **Input Monitoring**: to read the Muhenkan and Henkan keys (macOS does not treat these keys on a Windows keyboard as ordinary keys, so WinIME reads them at the HID level)
 
-許可すると数秒で有効になり、メニューに「権限：OK」と表示されます。
-再ビルドすると署名が変わるため、権限を一度オフ→オンし直す必要がある場合があります。
+Once allowed, WinIME becomes active within a few seconds and the menu shows 権限：OK (Permissions: OK).
+Rebuilding changes the code signature, so you may need to turn the permissions off and on again.
 
-ログイン時に自動起動したい場合は、メニューの「ログイン時に起動」をオンにしてください。
+To start WinIME automatically at login, turn on ログイン時に起動 (Launch at Login) in the menu.
 
-## 半角/全角キーが効かないとき
+## If the Hankaku/Zenkaku key does not work
 
-メニューの「キー確認モード」をオンにして半角/全角キーを押すと、キーコードが表示されます。
-既定は 50 と 10 です。違う番号だった場合は次のように設定して WinIME を再起動してください。
+Turn on キー確認モード (Key Inspect Mode) in the menu and press the Hankaku/Zenkaku key; its key code is shown.
+The defaults are 50 and 10. If you see a different number, set it as follows and restart WinIME.
 
 ```sh
-defaults write local.kappei.WinIME toggleKeyCodes -array 50 10 <表示された番号>
+defaults write local.kappei.WinIME toggleKeyCodes -array 50 10 <the number shown>
 ```
 
-## しくみ
+## How it works
 
-- `CGEventTap` で半角/全角キー（仮想キーコード）を捕まえて入力を止め、トグル動作に置き換えます。
-- `IOHIDManager` で無変換（HID 0x8B）・変換（HID 0x8A）を読み取ります。
-- 現在の入力ソースが ASCII 入力可能かどうかで日本語オン/オフを判定し、英数（102）／かな（104）キーを送ります。
+- A `CGEventTap` catches the Hankaku/Zenkaku key (by virtual key code), swallows the input and replaces it with a toggle.
+- `IOHIDManager` reads Muhenkan (HID 0x8B) and Henkan (HID 0x8A).
+- Japanese input is considered on when the current input source cannot type ASCII; WinIME then sends the Eisu (102) or Kana (104) key.
 
-## ライセンス
+## License
 
 MIT

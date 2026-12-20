@@ -1,37 +1,37 @@
-// WinIME — Windows風のIME切り替えをMacで再現する常駐アプリ
+// WinIME — a resident menu-bar app that brings Windows-style IME switching to the Mac
 //
-//  ・半角/全角キー        → 日本語入力のオン/オフをトグル
-//  ・無変換キー           → 日本語入力オフ（英数）
-//  ・変換キー             → 日本語入力オン（かな）
+//  - Hankaku/Zenkaku key → toggle Japanese input on/off
+//  - Muhenkan key        → Japanese input off (Eisu)
+//  - Henkan key          → Japanese input on (Kana)
 //
-// 切り替えは macOS 標準の「英数」「かな」キーを合成して送るので、
-// ことえり（macOS標準の日本語入力）でも Google日本語入力 でも動きます。
+// Switching works by synthesizing the standard macOS Eisu and Kana keys,
+// so it works with both Kotoeri (the built-in Japanese input) and Google Japanese Input.
 
 import Cocoa
 import Carbon
 import IOKit.hid
 import ServiceManagement
 
-// MARK: - 定数
+// MARK: - Constants
 
-private let kVK_Eisu: CGKeyCode = 102            // 英数
-private let kVK_Kana: CGKeyCode = 104            // かな
-private let kSyntheticMarker: Int64 = 0x5749_4D45 // "WIME" 自分が送ったイベントの目印
+private let kVK_Eisu: CGKeyCode = 102            // Eisu
+private let kVK_Kana: CGKeyCode = 104            // Kana
+private let kSyntheticMarker: Int64 = 0x5749_4D45 // "WIME": marks events we posted ourselves
 
-// HID Keyboard usage（Windows用JISキーボード）
-private let kUsageHankakuZenkaku: UInt32 = 0x35  // 半角/全角（USの ` と同じ位置）
-private let kUsageHenkan: UInt32 = 0x8A          // 変換 (International4)
-private let kUsageMuhenkan: UInt32 = 0x8B        // 無変換 (International5)
+// HID keyboard usages (Windows JIS keyboard)
+private let kUsageHankakuZenkaku: UInt32 = 0x35  // Hankaku/Zenkaku (same position as ` on US layouts)
+private let kUsageHenkan: UInt32 = 0x8A          // Henkan (International4)
+private let kUsageMuhenkan: UInt32 = 0x8B        // Muhenkan (International5)
 
-// 半角/全角キーとして扱う仮想キーコード（defaults で変更可）
+// Virtual key codes treated as Hankaku/Zenkaku (overridable via defaults)
 private let kDefaultToggleKeyCodes: [Int] = [50, 10]
 
 enum IMEAction { case toggle, on, off }
 
-// MARK: - 入力ソース操作
+// MARK: - Input source switching
 
 enum InputSwitcher {
-    /// 現在、日本語（かな）入力中か。ASCII入力できない入力ソースを「日本語オン」とみなす。
+    /// Whether Japanese (kana) input is currently on. An input source that cannot type ASCII counts as "Japanese on".
     static func isJapaneseOn() -> Bool {
         guard let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               let ptr = TISGetInputSourceProperty(src, kTISPropertyInputSourceIsASCIICapable)
@@ -59,7 +59,7 @@ enum InputSwitcher {
     }
 }
 
-// MARK: - アプリ本体
+// MARK: - App
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Set((defaults.array(forKey: "toggleKeyCodes") as? [Int]) ?? kDefaultToggleKeyCodes)
     }
 
-    // メニュー項目
+    // Menu items
     private let stateItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let permItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let enableItem = NSMenuItem(title: "有効", action: #selector(toggleEnabled), keyEquivalent: "")
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
             object: nil, suspensionBehavior: .deliverImmediately)
 
-        // 権限ダイアログを一度だけ出す
+        // Show the permission prompts once
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
         if IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) != kIOHIDAccessTypeGranted {
@@ -100,13 +100,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         startHooks()
-        // 権限が後から付与されたときのために再試行する
+        // Retry in case permissions are granted later
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             self?.startHooks()
         }
     }
 
-    // MARK: フック開始
+    // MARK: Starting the hooks
 
     private func startHooks() {
         if eventTap == nil { startEventTap() }
@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return me.handle(type: type, event: event)
             },
             userInfo: refcon)
-        else { return } // アクセシビリティ未許可
+        else { return } // Accessibility not granted
 
         let rl = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), rl, .commonModes)
@@ -155,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hidManager = mgr
     }
 
-    // MARK: キー処理（仮想キーコード：半角/全角）
+    // MARK: Key handling (virtual key codes: Hankaku/Zenkaku)
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
@@ -172,25 +172,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard enabled, toggleKeyCodes.contains(code) else { return Unmanaged.passUnretained(event) }
 
-        // Cmd / Ctrl / Option と一緒に押したときはそのまま通す（Cmd+` のウインドウ切替など）
+        // Pass through when pressed with Cmd / Ctrl / Option (e.g. Cmd+` window cycling)
         let mods: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
         if !event.flags.intersection(mods).isEmpty { return Unmanaged.passUnretained(event) }
 
         if type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
             DispatchQueue.main.async { InputSwitcher.perform(.toggle) }
         }
-        return nil // 文字（` など）は入力させない
+        return nil // Do not let the character (` etc.) be typed
     }
 
-    // MARK: キー処理（HID：無変換・変換）
-    // macOS は Windows用キーボードの無変換・変換キーを通常のキーとして扱わないため、HIDレベルで拾う。
+    // MARK: Key handling (HID: Muhenkan / Henkan)
+    // macOS does not treat the Muhenkan / Henkan keys on a Windows keyboard as ordinary keys, so read them at the HID level.
 
     private func handleHID(_ value: IOHIDValue) {
         let elem = IOHIDValueGetElement(value)
         guard IOHIDElementGetUsagePage(elem) == UInt32(kHIDPage_KeyboardOrKeypad),
               IOHIDValueGetIntegerValue(value) != 0 else { return }
         let usage = IOHIDElementGetUsage(elem)
-        guard usage >= 0x04 && usage <= 0xE7 else { return } // 通常キーの範囲のみ
+        guard usage >= 0x04 && usage <= 0xE7 else { return } // Ordinary key range only
 
         if inspectMode {
             lastSeen = String(format: "HID 0x%02X", usage)
@@ -207,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // MARK: メニュー
+    // MARK: Menu
 
     private func setupMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -278,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: - 起動
+// MARK: - Launch
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
