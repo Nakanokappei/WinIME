@@ -28,7 +28,7 @@ cd WinIME
 open ~/Applications/WinIME.app
 ```
 
-`build.sh` installs the app at `~/Applications/WinIME.app` (ad-hoc signed).
+`build.sh` installs the app at `~/Applications/WinIME.app`. It signs with the first "Developer ID Application" or "Apple Development" certificate in your keychain, or with the identity named in `WINIME_SIGN_IDENTITY` (e.g. `WINIME_SIGN_IDENTITY="My Cert" ./build.sh`). Without one it falls back to ad-hoc signing.
 
 ## Permissions on first launch
 
@@ -41,7 +41,7 @@ The menu has items that open each settings pane.
 Some keyboards send Muhenkan and Henkan as the standard Eisu and Kana keys instead. On those, macOS already switches input with them, with or without WinIME. Turn on キー確認モード (Key Inspect Mode) and press the key to see which your keyboard sends: `HID 0x8B` / `HID 0x8A` means WinIME handles it; キーコード 102 / 104 means macOS does.
 
 Once allowed, WinIME becomes active within a few seconds and the menu shows 権限：OK (Permissions: OK).
-Rebuilding changes the code signature, so you may need to turn the permissions off and on again.
+With a certificate signature the permissions stay valid across rebuilds. With ad-hoc signing every rebuild invalidates them: remove WinIME from the Accessibility list with "−" and add it again (turning it off and on is not always enough).
 
 To start WinIME automatically at login, turn on ログイン時に起動 (Launch at Login) in the menu.
 

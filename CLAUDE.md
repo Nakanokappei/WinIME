@@ -20,12 +20,12 @@ There is no Xcode project, Swift package, test suite or linter. The whole app is
 
 ```bash
 dot_clean .        # the repo lives on a shared SSD that collects AppleDouble ._ files; they break code signing
-./build.sh         # builds build/WinIME.app, ad-hoc signs it, kills the running copy, installs to ~/Applications
+./build.sh         # builds build/WinIME.app, signs it, kills the running copy, installs to ~/Applications
 open ~/Applications/WinIME.app
 ```
 
 - Target is fixed to `arm64-apple-macos13` in `build.sh`; `LSMinimumSystemVersion` in `Info.plist` must stay in step with it.
-- Ad-hoc signing changes the code signature on every rebuild, so macOS may silently stop honouring the Accessibility / Input Monitoring grants. If a rebuilt app shows 未許可 (not permitted) in its menu, toggle WinIME off and on in System Settings → Privacy & Security.
+- `build.sh` signs with `$WINIME_SIGN_IDENTITY`, else the first "Developer ID Application" / "Apple Development" identity in the keychain, else ad-hoc. A certificate signature keeps the designated requirement (certificate + identifier) the same across builds, so the Accessibility / Input Monitoring grants survive rebuilds. An ad-hoc signature's requirement is its cdhash, which changes every build: macOS then silently stops honouring the grants, and on 2026-12-20 toggling WinIME off and on was not enough — it had to be removed with "−" and added again. Switching from ad-hoc to a certificate also needs this one re-grant. `codesign -d -r- ~/Applications/WinIME.app` shows which requirement a build carries.
 - Verification is manual: run the app, press the keys, and watch the menu-bar icon (a かな keycap when Japanese input is on, an 英数 keycap when off, — while paused). The menu's キー確認モード (key inspect mode) shows the last virtual key code or HID usage seen.
 
 ## Architecture
