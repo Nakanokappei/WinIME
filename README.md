@@ -36,7 +36,9 @@ In System Settings → Privacy & Security, allow WinIME the following two permis
 The menu has items that open each settings pane.
 
 - **Accessibility**: to intercept the Hankaku/Zenkaku key
-- **Input Monitoring**: to read the Muhenkan and Henkan keys (macOS does not treat these keys on a Windows keyboard as ordinary keys, so WinIME reads them at the HID level)
+- **Input Monitoring**: to read the Muhenkan and Henkan keys (on many Windows keyboards macOS does not treat these keys as ordinary keys, so WinIME reads them at the HID level)
+
+Some keyboards send Muhenkan and Henkan as the standard Eisu and Kana keys instead. On those, macOS already switches input with them, with or without WinIME. Turn on キー確認モード (Key Inspect Mode) and press the key to see which your keyboard sends: `HID 0x8B` / `HID 0x8A` means WinIME handles it; キーコード 102 / 104 means macOS does.
 
 Once allowed, WinIME becomes active within a few seconds and the menu shows 権限：OK (Permissions: OK).
 Rebuilding changes the code signature, so you may need to turn the permissions off and on again.
@@ -55,7 +57,7 @@ defaults write local.kappei.WinIME toggleKeyCodes -array 50 10 <the number shown
 ## How it works
 
 - A `CGEventTap` catches the Hankaku/Zenkaku key (by virtual key code), swallows the input and replaces it with a toggle.
-- `IOHIDManager` reads Muhenkan (HID 0x8B) and Henkan (HID 0x8A).
+- `IOHIDManager` reads Muhenkan (HID 0x8B) and Henkan (HID 0x8A) on keyboards that send them that way.
 - Japanese input is considered on when the current input source cannot type ASCII; WinIME then sends the Eisu (102) or Kana (104) key.
 
 ## License

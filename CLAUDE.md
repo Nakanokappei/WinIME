@@ -43,6 +43,23 @@ Permissions may be granted after launch, so `startHooks()` retries every 2 secon
 
 Launch at login uses `SMAppService.mainApp`.
 
+Not every Windows JIS keyboard sends Muhenkan / Henkan as HID 0x8B / 0x8A. On the keyboard tested on 2026-12-20 (via a USB receiver), they arrived as ordinary virtual key codes 102 (Eisu) and 104 (Kana), so macOS handled them natively and the HID path never fired. Use the menu's キー確認モード (Key Inspect Mode) to tell which a keyboard sends.
+
+## Mac App Store feasibility (sandbox prototype, 2026-12-20)
+
+The app is not sandboxed today. A prototype built from `main.swift` with `com.apple.security.app-sandbox` (ad-hoc signed, macOS 26.6) showed:
+
+| Feature | In the sandbox |
+|---|---|
+| Swallowing 半角/全角 with a `.defaultTap` event tap (Accessibility) | Works |
+| Posting Eisu / Kana with `CGEvent.post` | Works |
+| `IOHIDManagerOpen` on keyboards (Input Monitoring) | Fails with `0xE00002E2` (not permitted) unless `com.apple.security.device.usb` and `com.apple.security.device.bluetooth` are also set; with them it opens |
+| Receiving HID 0x8B / 0x8A values | Unverified: the test keyboard does not send them |
+
+Still open: whether App Review accepts an app that uses Accessibility to intercept keys, and HID value delivery on a keyboard that really sends 0x8B / 0x8A. Store distribution would also need an Apple Distribution signature and a reverse-DNS bundle identifier in place of `local.kappei.WinIME`.
+
+Testing notes: every re-sign of an ad-hoc build invalidates its Accessibility / Input Monitoring grants. `tccutil reset <service> <bundle id>` (services `Accessibility`, `ListenEvent`, `PostEvent`) only works once Launch Services knows the bundle, so launch it from `~/Applications` first; apps under `/private/tmp` could not be dragged into the System Settings lists. A sandboxed app's `NSHomeDirectory()` is its container (`~/Library/Containers/<bundle id>/Data`), and macOS refuses to move that container from the command line.
+
 ## Repository conventions
 
 - This is a **public** GitHub repository: code comments, docs and commit messages committed here should be in English (`Area: what changed`; Japanese UI labels may be added in parentheses). The menu labels in `main.swift` stay Japanese because they are UI text for Japanese users.
